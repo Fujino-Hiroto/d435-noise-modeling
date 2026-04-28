@@ -4,7 +4,7 @@
 **コンポーネント**: `capture/`
 **作成者**: 藤野 大翔
 **作成日**: 2026年4月23日
-**バージョン**: 1.1
+**バージョン**: 1.2
 
 ---
 
@@ -143,7 +143,7 @@
 - NF-3.1: 実験条件（距離・角度・フレーム数）は `config.py` の編集のみで変更可能
 - NF-3.2: カメラ操作は `camera.py` のクラスを通してのみ行い、他モジュールから `pyrealsense2` を直接呼ばない
 - NF-3.3: GUI 構築は `gui.py` に閉じ込め、ロジック層は GUI に依存しない
-- NF-3.4: 共有データ型（`FrameSet`, `CaptureState`）は `types.py` に集約し、循環依存を避ける
+- NF-3.4: 共有データ型（`FrameSet`, `CaptureState`）は `datatypes.py` に集約し、循環依存を避ける
 
 #### NF-4: 再現性
 
@@ -259,7 +259,7 @@ opencv-python>=4.8
 capture/
 ├── main.py        # エントリポイント（最小、起動のみ）
 ├── config.py      # 定数定義
-├── types.py       # 共有データ型（FrameSet, CaptureState）
+├── datatypes.py   # 共有データ型（FrameSet, CaptureState）
 ├── camera.py      # D435Camera / MockCamera クラス
 ├── capture.py     # CaptureSession クラス
 ├── storage.py     # SessionStorage クラス
@@ -269,7 +269,7 @@ capture/
 └── README.md
 ```
 
-**v1.0 からの変更点**: `types.py` を新設し、`FrameSet` と `CaptureState` を集約。これにより `storage.py` が `camera.py` に依存する循環構造を解消。
+**v1.0 からの変更点**: `datatypes.py` を新設し、`FrameSet` と `CaptureState` を集約。これにより `storage.py` が `camera.py` に依存する循環構造を解消。
 
 ### 4.3 依存関係図
 
@@ -288,25 +288,25 @@ capture/
                          camera.py
                              │
                              ▼
-                    ┌─── types.py ───┐
+                    ┌─ datatypes.py ─┐
                     │   config.py    │
                     └────────────────┘
 ```
 
 **重要なルール**:
 
-- `config.py` と `types.py` は最下層、何にも依存しない
+- `config.py` と `datatypes.py` は最下層、何にも依存しない
 - `utils.py` は `numpy` と `cv2` のみに依存（純関数）
-- `camera.py` は `pyrealsense2`, `types.py`, `config.py` のみに依存
-- `storage.py` は `types.py` と `config.py` のみに依存（`camera.py` に依存しない）
-- `capture.py` は `camera.py`, `storage.py`, `types.py` に依存
+- `camera.py` は `pyrealsense2`, `datatypes.py`, `config.py` のみに依存
+- `storage.py` は `datatypes.py` と `config.py` のみに依存（`camera.py` に依存しない）
+- `capture.py` は `camera.py`, `storage.py`, `datatypes.py` に依存
 - `gui.py` のみが他のすべてのモジュールを統合する
 
 **禁止事項**:
 
 - `camera.py` から `gui.py` を import しない
-- `storage.py` から `camera.py` を import しない（`types.py` 経由で `FrameSet` を取得）
-- `config.py` / `types.py` から他のモジュールを import しない
+- `storage.py` から `camera.py` を import しない（`datatypes.py` 経由で `FrameSet` を取得）
+- `config.py` / `datatypes.py` から他のモジュールを import しない
 
 ### 4.4 データフロー
 
@@ -357,7 +357,7 @@ capture/
    │     │ event_queue.put({"type": "settle_progress", "value": p})
    │
    ├─ Phase 2: Capturing
-   │     │ frame_queue.clear()  # 古いフレームを捨てる
+   │     │ _drain_queue(frame_queue)  # 古いフレームを捨てる
    │     │ for i in range(100):
    │     │     frame = frame_queue.get(timeout=2.0)
    │     │     storage.save_frame(i, frame)
@@ -436,7 +436,7 @@ capture/
          ▼
    ┌───────────┐
    │CAPTURING  │ ◄── 100 フレーム取得中
-   └─────┬─────┘     ※ frame_queue.clear() してから開始
+   └─────┬─────┘     ※ _drain_queue(frame_queue) してから開始
          │ 100 フレーム完了
          ▼
    ┌───────────┐
@@ -457,7 +457,7 @@ capture/
 
 | 拡張内容 | 主な変更点 |
 |---------|-----------|
-| 別カメラ機種 | `camera.py` に新クラス追加、`types.py` の `FrameSet` を共有 |
+| 別カメラ機種 | `camera.py` に新クラス追加、`datatypes.py` の `FrameSet` を共有 |
 | 別保存形式 | `storage.py` の `SessionStorage` を継承 |
 | 別 GUI フレームワーク | `gui.py` を置き換え、ロジック層は不変 |
 
@@ -893,7 +893,7 @@ def condition_dirname(distance_m: float, angle_deg: int) -> str:
 - 何も import しない（標準ライブラリの `typing` のみ）
 - 副作用を持たない
 
-### 8.2 `types.py`
+### 8.2 `datatypes.py`
 
 #### 8.2.1 責任
 
@@ -1097,7 +1097,7 @@ class MockCamera:
 - `pyrealsense2`
 - `numpy`
 - `time`
-- `types.py` (`FrameSet`)
+- `datatypes.py` (`FrameSet`)
 - `config.py`
 
 ### 8.5 `storage.py`
@@ -1188,10 +1188,10 @@ class SessionStorage:
 - `datetime`
 - `numpy`
 - `dataclasses`
-- `types.py` (`FrameSet`)
+- `datatypes.py` (`FrameSet`)
 - `config.py`
 
-**v1.0 からの変更点**: `camera.py` への依存を削除。`FrameSet` は `types.py` から import する。
+**v1.0 からの変更点**: `camera.py` への依存を削除。`FrameSet` は `datatypes.py` から import する。
 
 ### 8.6 `capture.py`
 
@@ -1253,7 +1253,7 @@ def _run(self, distance_m, angle_deg):
     3. Phase 2: Capturing
        - state = CAPTURING
        - event_queue.put({"type": "state", "state": CAPTURING, ...})
-       - frame_queue.clear()  # 古いフレームを捨てる
+       - _drain_queue(frame_queue)  # 古いフレームを捨てる
        - 100回ループ:
          - cancel_event チェック → CANCELLED
          - try:
@@ -1287,9 +1287,9 @@ def _run(self, distance_m, angle_deg):
 
 メインスレッドはこれを受け取って `dpg.set_value()` を呼ぶ。
 
-#### 8.6.5 frame_queue.clear() の補助関数
+#### 8.6.5 `_drain_queue()` 補助関数
 
-`queue.Queue` は標準で `clear()` メソッドを持たないため、capture.py 内に補助関数を定義する:
+`queue.Queue` は標準で `clear()` メソッドを持たないため、`capture.py` 内に補助関数として定義する。`_run()` 擬似コード内の「`_drain_queue(frame_queue)`」はこの関数を指す。
 
 ```python
 def _drain_queue(q: queue.Queue) -> None:
@@ -1310,7 +1310,7 @@ def _drain_queue(q: queue.Queue) -> None:
 #### 8.6.7 依存
 
 - `threading`, `time`, `queue`
-- `types.py` (`CaptureState`, `FrameSet`)
+- `datatypes.py` (`CaptureState`, `FrameSet`)
 - `storage.py` (`SessionStorage`)
 - `config.py`
 
@@ -1474,7 +1474,7 @@ class CaptureApp:
 - `camera.py` (`D435Camera`, `MockCamera`)
 - `capture.py` (`CaptureSession`)
 - `storage.py` (`SessionStorage`)
-- `types.py` (`FrameSet`, `CaptureState`)
+- `datatypes.py` (`FrameSet`, `CaptureState`)
 - `config.py`, `utils.py`
 
 ### 8.8 `main.py`
@@ -1639,7 +1639,7 @@ Status: [<state>] <message>
 | Phase | 内容 | 想定工数 |
 |-------|------|---------|
 | **Phase 0** | 環境準備とリポジトリ構造 | 30 分 |
-| **Phase 1** | `config.py`, `types.py`, `utils.py`（基盤） | 45 分 |
+| **Phase 1** | `config.py`, `datatypes.py`, `utils.py`（基盤） | 45 分 |
 | **Phase 2** | `camera.py`（D435Camera + MockCamera）| 1.5 時間 |
 | **Phase 3** | `storage.py`（保存層） | 1 時間 |
 | **Phase 4** | `capture.py`（制御層） | 1 時間 |
@@ -1665,19 +1665,19 @@ pip install -r requirements.txt
 python3 -c "import pyrealsense2, dearpygui.dearpygui, numpy, cv2; print('OK')"
 ```
 
-### 10.4 Phase 1: `config.py`, `types.py`, `utils.py`
+### 10.4 Phase 1: `config.py`, `datatypes.py`, `utils.py`
 
 #### 10.4.1 実装対象
 
 - `config.py`: 第 8.1 節の仕様通り
-- `types.py`: 第 8.2 節の仕様通り（`FrameSet`, `CaptureState`）
+- `datatypes.py`: 第 8.2 節の仕様通り（`FrameSet`, `CaptureState`）
 - `utils.py`: 第 8.3 節の仕様通り
 
 #### 10.4.2 確認方法
 
 ```bash
 python3 -c "from config import DISTANCES_M, ANGLES_DEG; print(DISTANCES_M, ANGLES_DEG)"
-python3 -c "from types import FrameSet, CaptureState; print(CaptureState.IDLE)"
+python3 -c "from datatypes import FrameSet, CaptureState; print(CaptureState.IDLE)"
 python3 -c "
 import numpy as np
 from utils import colorize_depth, gray_to_rgb
@@ -1759,7 +1759,7 @@ print("OK (D435)")
 ```python
 # test_storage.py
 import numpy as np
-from types import FrameSet
+from datatypes import FrameSet
 from storage import SessionStorage
 
 storage = SessionStorage()
@@ -1834,7 +1834,7 @@ import time
 from camera import MockCamera
 from storage import SessionStorage
 from capture import CaptureSession
-from types import CaptureState
+from datatypes import CaptureState
 
 # セットアップ
 cam = MockCamera()
@@ -1987,12 +1987,15 @@ Dear PyGui のタグは `CaptureApp` のクラス変数として `TAG_` プレ�
 
 `requirements.txt` の4つのみで実装する。
 
-#### 10.10.8 types という名前の衝突
+#### 10.10.8 `datatypes.py` という名前について
 
-Python 標準ライブラリの `types` モジュールと名前が被る点に注意。本プロジェクトの `types.py` は同じディレクトリ内からの import であれば問題なく動作するが、念のため:
+共有データ型を集約するモジュール名として `types.py` を避けて `datatypes.py` を採用した。理由:
 
-- 自モジュールから import: `from types import FrameSet, CaptureState`
-- もし衝突が問題になった場合は、`types.py` を `models.py` などにリネームする
+- Python 標準ライブラリに `types` モジュールが存在するため、`from types import FrameSet` のような import は実行環境や `sys.path` 設定次第で標準ライブラリの `types` を参照してしまう恐れがある
+- IDE のコード補完やリンターが混乱する場合がある
+- 確認用コマンド（例: `python3 -c "from datatypes import FrameSet"`）はカレントディレクトリが `capture/` でないと動作しないが、`datatypes.py` であれば名前衝突の心配がないので意図が明確
+
+import は `from datatypes import FrameSet, CaptureState` の形で行う。
 
 ### 10.11 Claude Code への指示テンプレート
 
@@ -2005,7 +2008,7 @@ Python 標準ライブラリの `types` モジュールと名前が被る点に�
 問題なければ次の Phase に進んでください。
 
 特に重要な設計判断:
-- types.py を新設し、FrameSet と CaptureState はここに集約する
+- datatypes.py を新設し、FrameSet と CaptureState はここに集約する
 - pipeline.wait_for_frames() を呼ぶスレッドは1つだけ（フレーム取得スレッド）
 - 撮影スレッドはカメラを直接呼ばず、frame_queue から取得する
 - GUI 更新（dpg.set_value 等）はメインスレッドからのみ行う
@@ -2027,3 +2030,4 @@ Python 標準ライブラリの `types` モジュールと名前が被る点に�
 |-----------|------|---------|
 | 1.0 | 2026-04-23 | 初版作成 |
 | 1.1 | 2026-04-28 | Claude Code レビューを反映:<br>- スレッド競合解消（フレーム取得を1スレッドに集約、frame_queue 経由で撮影スレッドへ配信）<br>- 依存関係矛盾解消（types.py を新設して FrameSet, CaptureState を集約）<br>- GUIスレッドセーフティ対応（event_queue 経由でメインスレッドが GUI 更新）<br>- Settling 中のフレーム鮮度対策（frame_queue.clear() を Capturing 開始時に実行）<br>- IR 座標系の注意書き追加<br>- float32 vs uint16 のトレードオフ明記<br>- MockCamera 追加（--mock フラグ対応）<br>- ROI サイズが GUI プレビュー用ガイドである旨明記<br>- metadata.csv を追記モードに変更 |
+| 1.2 | 2026-04-28 | Claude Code 追加レビューを反映:<br>- `types.py` を `datatypes.py` にリネーム（Python 標準ライブラリ `types` との名前衝突を回避）<br>- `_run()` 擬似コード内の `frame_queue.clear()` を `_drain_queue(frame_queue)` に統一（`queue.Queue` には `clear()` がないため、補助関数の使用を明示） |
